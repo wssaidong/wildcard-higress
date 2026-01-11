@@ -16,8 +16,8 @@ rbac:
 
 # Controller configuration
 controller:
-  metricsAddr: ":8080"
-  probeAddr: ":8081"
+  metricsAddr: ":9080"
+  probeAddr: ":9081"
   leaderElect: false
   leaderElectionID: "wildcard-higress-controller-lock"
   higressManagerNS: "higress-system"

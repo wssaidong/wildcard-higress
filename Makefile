@@ -60,7 +60,7 @@ run: ## Run a controller from your host.
 
 .PHONY: docker-build
 docker-build: ## Build docker image with the manager.
-	docker build -t $(IMG) .
+	DOCKER_BUILDKIT=1 docker build -t $(IMG) .
 
 .PHONY: docker-push
 docker-push: ## Push docker image with the manager.
@@ -139,11 +139,23 @@ helm-lint: ## Lint Helm chart.
 
 ##@ Docker
 
+.PHONY: docker-build-local
+docker-build-local: ## Build docker image for current platform (faster).
+	DOCKER_BUILDKIT=1 docker build --load -t $(IMG) .
+
 .PHONY: docker-buildx
 docker-buildx: ## Enable docker buildx for multi-platform builds.
 	docker buildx create --name wildcard-higress-builder || true
 	docker buildx use wildcard-higress-builder
 	docker buildx inspect --bootstrap
+
+.PHONY: docker-build-arm64
+docker-build-arm64: ## Build docker image for ARM64 only.
+	DOCKER_BUILDKIT=1 docker buildx build --platform linux/arm64 --load -t $(IMG) .
+
+.PHONY: docker-build-amd64
+docker-build-amd64: ## Build docker image for AMD64 only.
+	DOCKER_BUILDKIT=1 docker buildx build --platform linux/amd64 --load -t $(IMG) .
 
 .PHONY: docker-publish
 docker-publish: docker-buildx ## Build and push multi-architecture Docker images.

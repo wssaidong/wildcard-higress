@@ -7,8 +7,10 @@ WORKDIR /app
 # Set Go proxy for China
 ENV GOPROXY=https://goproxy.cn,direct
 
+# Build arguments for cross-compilation
 ARG TARGETOS
 ARG TARGETARCH
+ARG TARGETPLATFORM
 
 # Copy go module files first (better layer caching)
 COPY go.mod go.sum ./
@@ -22,8 +24,8 @@ COPY . .
 # Build for target platform (remove -a for faster builds)
 RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -o manager main.go
 
-# Final stage
-FROM alpine:latest
+# Final stage - use TARGETPLATFORM to match build architecture
+FROM --platform=$TARGETPLATFORM alpine:latest
 
 RUN apk --no-cache add ca-certificates
 

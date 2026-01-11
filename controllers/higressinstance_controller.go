@@ -27,7 +27,9 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 )
 
 const (
@@ -202,7 +204,48 @@ func (r *HigressInstanceReconciler) formatServicePorts(ports []corev1.ServicePor
 func (r *HigressInstanceReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&corev1.Service{}).
+		WithEventFilter(r.higressInstancePredicate()).
 		Complete(r)
+}
+
+// higressInstancePredicate returns a predicate that filters Service events
+// to only process services with annotation higress/type=instance
+func (r *HigressInstanceReconciler) higressInstancePredicate() predicate.Predicate {
+	return predicate.Funcs{
+		CreateFunc: func(e event.CreateEvent) bool {
+			return r.hasHigressInstanceAnnotation(e.Object)
+		},
+		UpdateFunc: func(e event.UpdateEvent) bool {
+			// 检查新对象是否有 annotation
+			hasNew := r.hasHigressInstanceAnnotation(e.ObjectNew)
+			// 检查旧对象是否有 annotation
+			hasOld := r.hasHigressInstanceAnnotation(e.ObjectOld)
+
+			// 如果新对象有 annotation,或者旧对象有但新对象没有(annotation 被删除),则处理
+			return hasNew || hasOld
+		},
+		DeleteFunc: func(e event.DeleteEvent) bool {
+			return r.hasHigressInstanceAnnotation(e.Object)
+		},
+		GenericFunc: func(e event.GenericEvent) bool {
+			return r.hasHigressInstanceAnnotation(e.Object)
+		},
+	}
+}
+
+// hasHigressInstanceAnnotation checks if an object has the higress/type=instance annotation
+func (r *HigressInstanceReconciler) hasHigressInstanceAnnotation(obj client.Object) bool {
+	if obj == nil {
+		return false
+	}
+
+	annotations := obj.GetAnnotations()
+	if annotations == nil {
+		return false
+	}
+
+	value, exists := annotations[HigressTypeAnnotation]
+	return exists && value == HigressInstanceValue
 }
 
 // GetName returns the controller name
