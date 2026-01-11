@@ -57,6 +57,8 @@ const (
 	HigressDefaultDomain = "aigw.com"
 	// HigressManagerNamespace is the namespace where Higress Ingress resources are created
 	HigressManagerNamespace = "higress-manager"
+	// HigressFinalizerName is the finalizer name for Higress controller
+	HigressFinalizerName = "higress.io/ingress-cleanup"
 )
 
 // HigressInstanceReconciler reconciles a HigressInstance service
@@ -65,7 +67,7 @@ type HigressInstanceReconciler struct {
 	Scheme *runtime.Scheme
 }
 
-//+kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch
+//+kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;update;patch
 //+kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
 //+kubebuilder:rbac:groups=networking.k8s.io,resources=ingresses,verbs=get;list;watch;create;update;patch;delete
 
@@ -97,6 +99,23 @@ func (r *HigressInstanceReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 			"Namespace", req.Namespace,
 			"Name", req.Name,
 			"DeletionTimestamp", service.DeletionTimestamp)
+
+		// Handle finalizer
+		if containsString(service.Finalizers, HigressFinalizerName) {
+			// Delete the associated Ingress if it exists
+			if err := r.deleteIngress(ctx, logger, service); err != nil {
+				logger.Error(err, "Failed to delete Ingress during Service deletion", "Service", req.NamespacedName)
+				return ctrl.Result{}, err
+			}
+
+			// Remove finalizer
+			service.Finalizers = removeString(service.Finalizers, HigressFinalizerName)
+			if err := r.Update(ctx, service); err != nil {
+				logger.Error(err, "Failed to remove finalizer from Service", "Service", req.NamespacedName)
+				return ctrl.Result{}, err
+			}
+			logger.Info("Finalizer removed from Service", "Service", req.NamespacedName)
+		}
 		return ctrl.Result{}, nil
 	}
 
@@ -124,6 +143,16 @@ func (r *HigressInstanceReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		logger.Info("Service has higress/uid annotation, creating/updating Ingress",
 			"UID", uid,
 			"Service", req.NamespacedName)
+
+		// Add finalizer if not present
+		if !containsString(service.Finalizers, HigressFinalizerName) {
+			service.Finalizers = append(service.Finalizers, HigressFinalizerName)
+			if err := r.Update(ctx, service); err != nil {
+				logger.Error(err, "Failed to add finalizer to Service", "Service", req.NamespacedName)
+				return ctrl.Result{}, err
+			}
+			logger.Info("Finalizer added to Service", "Service", req.NamespacedName)
+		}
 
 		// Create or update Ingress for this service
 		if err := r.reconcileIngress(ctx, logger, service, uid); err != nil {
@@ -350,6 +379,62 @@ func stringPtr(s string) *string {
 // pathTypePtr returns a pointer to the given PathType
 func pathTypePtr(pt networkingv1.PathType) *networkingv1.PathType {
 	return &pt
+}
+
+// deleteIngress deletes the Ingress associated with the given service
+func (r *HigressInstanceReconciler) deleteIngress(ctx context.Context, logger logr.Logger, service *corev1.Service) error {
+	ingressName := fmt.Sprintf("higress-%s", service.Name)
+
+	ingress := &networkingv1.Ingress{}
+	err := r.Get(ctx, types.NamespacedName{Name: ingressName, Namespace: HigressManagerNamespace}, ingress)
+
+	if err != nil {
+		if errors.IsNotFound(err) {
+			// Ingress doesn't exist, nothing to delete
+			logger.Info("Ingress not found, nothing to delete",
+				"Ingress", ingressName,
+				"Namespace", HigressManagerNamespace)
+			return nil
+		}
+		return fmt.Errorf("failed to get Ingress: %w", err)
+	}
+
+	// Delete the Ingress
+	logger.Info("Deleting Ingress",
+		"Ingress", ingressName,
+		"Namespace", HigressManagerNamespace,
+		"Service", client.ObjectKeyFromObject(service))
+
+	if err := r.Delete(ctx, ingress); err != nil {
+		return fmt.Errorf("failed to delete Ingress: %w", err)
+	}
+
+	logger.Info("Successfully deleted Ingress",
+		"Ingress", ingressName,
+		"Namespace", HigressManagerNamespace)
+
+	return nil
+}
+
+// containsString checks if a string slice contains a specific string
+func containsString(slice []string, s string) bool {
+	for _, item := range slice {
+		if item == s {
+			return true
+		}
+	}
+	return false
+}
+
+// removeString removes a string from a string slice
+func removeString(slice []string, s string) []string {
+	result := []string{}
+	for _, item := range slice {
+		if item != s {
+			result = append(result, item)
+		}
+	}
+	return result
 }
 
 // SetupWithManager sets up the controller with the Manager.

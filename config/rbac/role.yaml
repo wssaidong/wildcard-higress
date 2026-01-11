@@ -10,7 +10,10 @@ metadata:
   name: wildcard-higress-controller
 rules:
   - apiGroups: [""]
-    resources: ["services", "pods"]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["services/status"]

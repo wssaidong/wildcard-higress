@@ -7,7 +7,10 @@ metadata:
     {{- include "wildcard-higress.labels" . | nindent 4 }}
 rules:
   - apiGroups: [""]
-    resources: ["services", "pods"]
+    resources: ["services"]
+    verbs: ["get", "list", "watch", "update", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
     resources: ["services/status"]
