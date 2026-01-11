@@ -1,0 +1,37 @@
+replicaCount: 1
+
+image:
+  repository: wildcard-higress
+  tag: latest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: wildcard-higress-controller
+
+rbac:
+  create: true
+
+# Controller configuration
+controller:
+  metricsAddr: ":8080"
+  probeAddr: ":8081"
+  leaderElect: false
+  leaderElectionID: "wildcard-higress-controller-lock"
+  higressManagerNS: "higress-system"
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 128Mi
+  requests:
+    cpu: 100m
+    memory: 64Mi
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

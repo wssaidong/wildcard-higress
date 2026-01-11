@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "wildcard-higress.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "wildcard-higress.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "wildcard-higress.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "wildcard-higress.selectorLabels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "wildcard-higress.serviceAccountName" . }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: controller
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --metrics-addr={{ .Values.controller.metricsAddr }}
+            - --health-probe-bind-address={{ .Values.controller.probeAddr }}
+            - --leader-elect={{ .Values.controller.leaderElect }}
+            - --leader-election-id={{ .Values.controller.leaderElectionID }}
+            - --higress-manager-namespace={{ .Values.controller.higressManagerNS }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.controller.metricsAddr | replace ":" "" }}
+              protocol: TCP
+            - name: healthz
+              containerPort: {{ .Values.controller.probeAddr | replace ":" "" }}
+              protocol: TCP
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: healthz
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: healthz
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

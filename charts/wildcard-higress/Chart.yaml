@@ -1,0 +1,6 @@
+apiVersion: v2
+name: wildcard-higress
+description: Wildcard Higress Controller for managing domain routing
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

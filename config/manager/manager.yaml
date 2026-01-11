@@ -1,0 +1,49 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  labels:
+    control-plane: controller-manager
+  name: higress-system
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wildcard-higress-controller
+  namespace: higress-system
+  labels:
+    control-plane: controller-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      control-plane: controller-manager
+  template:
+    metadata:
+      labels:
+        control-plane: controller-manager
+    spec:
+      serviceAccountName: wildcard-higress-controller
+      containers:
+        - args:
+            - --metrics-addr=:8080
+            - --health-probe-bind-address=:8081
+            - --leader-elect=false
+          image: wildcard-higress:latest
+          imagePullPolicy: IfNotPresent
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: healthz
+          name: manager
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: healthz
+          resources:
+            limits:
+              cpu: 500m
+              memory: 128Mi
+            requests:
+              cpu: 100m
+              memory: 64Mi
+      terminationGracePeriodSeconds: 10

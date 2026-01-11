@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: higress-system
+
+resources:
+  - manager/manager.yaml
+  - rbac/role.yaml
+
+images:
+  - name: wildcard-higress
+    newName: wildcard-higress
+    newTag: latest
