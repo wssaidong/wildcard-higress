@@ -20,11 +20,11 @@ docker build -t wildcard-higress:latest .
 
 ```bash
 # 创建 namespace
-kubectl create namespace higress-system
+kubectl create namespace higress-manager
 
 # 安装 chart
 helm install wildcard-higress ./charts/wildcard-higress \
-  --namespace higress-system \
+  --namespace higress-manager \
   --set image.repository=wildcard-higress \
   --set image.tag=latest
 ```
@@ -40,7 +40,7 @@ kubectl apply -k config/
 
 ```bash
 # Helm 卸载
-helm uninstall wildcard-higress -n higress-system
+helm uninstall wildcard-higress -n higress-manager
 
 # Kustomize 卸载
 kubectl delete -k config/
@@ -76,7 +76,7 @@ Controller 会自动检测并打印该 Service 及其 Pod 的信息。
 | `--health-probe-bind-address` | `:8081` | 健康检查端点地址 |
 | `--leader-elect` | `false` | 是否启用 Leader 选举 |
 | `--leader-election-id` | `wildcard-higress-controller-lock` | Leader 选举 ID |
-| `--higress-manager-namespace` | `higress-system` | Manager 命名空间 |
+| `--higress-manager-namespace` | `higress-manager` | Manager 命名空间 |
 
 ## 使用 Makefile
 

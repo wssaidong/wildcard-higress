@@ -51,7 +51,7 @@ func init() {
 			"Enabling this will ensure there is only one active controller manager.")
 	flag.StringVar(&leaderElectionID, "leader-election-id", "wildcard-higress-controller-lock",
 		"The name of the object used for leader election.")
-	flag.StringVar(&higressManagerNS, "higress-manager-namespace", "higress-system",
+	flag.StringVar(&higressManagerNS, "higress-manager-namespace", "higress-manager",
 		"The namespace where the Higress controller manager runs.")
 }
 

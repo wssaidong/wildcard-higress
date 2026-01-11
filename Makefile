@@ -80,7 +80,7 @@ uninstall: ## Uninstall CRDs from the K8s cluster specified in ~/.kube/config.
 deploy: manifests kustomize ## Deploy controller to the K8s cluster specified in ~/.kube/config.
 	cd config/manager && $(KUSTOMIZE) edit set image controller=$(IMG)
 	$(KUSTOMIZE) build config/default | kubectl apply -f -
-	kubectl set env deployment wildcard-higress-controller -n higress-system GOPROXY=https://goproxy.cn,direct
+	kubectl set env deployment wildcard-higress-controller -n higress-manager GOPROXY=https://goproxy.cn,direct
 
 .PHONY: undeploy
 undeploy: ## Undeploy controller from the K8s cluster specified in ~/.kube/config.
@@ -119,15 +119,15 @@ $(LOCALBIN):
 
 .PHONY: helm-install
 helm-install: ## Install Helm chart to the K8s cluster.
-	helm install wildcard-higress ./charts/wildcard-higress -n higress-system --create-namespace
+	helm install wildcard-higress ./charts/wildcard-higress -n higress-manager --create-namespace
 
 .PHONY: helm-upgrade
 helm-upgrade: ## Upgrade Helm chart in the K8s cluster.
-	helm upgrade wildcard-higress ./charts/wildcard-higress -n higress-system
+	helm upgrade wildcard-higress ./charts/wildcard-higress -n higress-manager
 
 .PHONY: helm-uninstall
 helm-uninstall: ## Uninstall Helm chart from the K8s cluster.
-	helm uninstall wildcard-higress -n higress-system
+	helm uninstall wildcard-higress -n higress-manager
 
 .PHONY: helm-template
 helm-template: ## Render Helm templates locally.

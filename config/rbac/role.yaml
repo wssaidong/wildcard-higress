@@ -30,4 +30,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: wildcard-higress-controller
-    namespace: higress-system
+    namespace: higress-manager

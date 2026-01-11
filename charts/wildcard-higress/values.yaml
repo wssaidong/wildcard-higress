@@ -20,7 +20,7 @@ controller:
   probeAddr: ":9081"
   leaderElect: false
   leaderElectionID: "wildcard-higress-controller-lock"
-  higressManagerNS: "higress-system"
+  higressManagerNS: "higress-manager"
 
 resources:
   limits:

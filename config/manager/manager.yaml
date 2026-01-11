@@ -3,13 +3,13 @@ kind: Namespace
 metadata:
   labels:
     control-plane: controller-manager
-  name: higress-system
+  name: higress-manager
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: wildcard-higress-controller
-  namespace: higress-system
+  namespace: higress-manager
   labels:
     control-plane: controller-manager
 spec:
