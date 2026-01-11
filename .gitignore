@@ -1,33 +1,67 @@
-# Build outputs
-bin/
-dist/
+# Binaries for programs and plugins
 *.exe
 *.exe~
 *.dll
 *.so
 *.dylib
-
-# Go build
+manager
 *.test
 *.out
 
-# IDE
+# Go workspace file
+go.work
+
+# Test binary and coverage
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Dependency directories
+vendor/
+
+# IDE specific files
 .idea/
 .vscode/
 *.swp
 *.swo
+*~
+.DS_Store
+
+# Kubebuilder
+bin/
+testbin/
+cover.out
+
+# Build artifacts
+dist/
+build/
+tmp/
+*.tmp
+
+# Helm charts
+*.tgz
+charts/*/charts/
+
+# Kubernetes
+*.kubeconfig
+kubeconfig
 
 # Logs
 *.log
 logs/
 
-# Local config
+# Environment files
+.env
+.env.local
+.env.*.local
 config.yaml
 *.local
 
-# OS
+# Debug files
+debug
+__debug_bin
+
+# OS specific
 .DS_Store
 Thumbs.db
-
-# Kubernetes
-*.kubeconfig
