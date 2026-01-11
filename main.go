@@ -84,7 +84,7 @@ func main() {
 	}
 	klog.Info("Manager created successfully")
 
-	// Register controller
+	// Register HigressInstanceReconciler
 	if err := (&controllers.HigressInstanceReconciler{
 		Client: mgr.GetClient(),
 		Scheme: mgr.GetScheme(),
@@ -92,6 +92,15 @@ func main() {
 		klog.Fatalf("Failed to register HigressInstanceReconciler: %v", err)
 	}
 	klog.Info("HigressInstanceReconciler registered successfully")
+
+	// Register ConfigMapReconciler
+	if err := (&controllers.ConfigMapReconciler{
+		Client: mgr.GetClient(),
+		Scheme: mgr.GetScheme(),
+	}).SetupWithManager(mgr); err != nil {
+		klog.Fatalf("Failed to register ConfigMapReconciler: %v", err)
+	}
+	klog.Info("ConfigMapReconciler registered successfully")
 
 	// Add health checks
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
