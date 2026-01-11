@@ -47,6 +47,8 @@ const (
 	HigressExactMatchHeaderHostAnnotation = "higress.io/exact-match-header-Host"
 	// HigressIgnorePathCaseAnnotation is the annotation key for ignore path case
 	HigressIgnorePathCaseAnnotation = "higress.io/ignore-path-case"
+	// HigressInstanceNSAnnotation is the annotation key for instance namespace
+	HigressInstanceNSAnnotation = "higress.io/instance-ns"
 	// HigressDomainLabel is the label key for Higress domain
 	HigressDomainLabel = "higress.io/domain_higress-default-domain"
 	// HigressResourceDefinerLabel is the label key for Higress resource definer
@@ -284,6 +286,7 @@ func (r *HigressInstanceReconciler) reconcileIngress(ctx context.Context, logger
 				HigressDestinationAnnotation:          destination,
 				HigressExactMatchHeaderHostAnnotation: host,
 				HigressIgnorePathCaseAnnotation:       "false",
+				HigressInstanceNSAnnotation:           service.Namespace,
 			},
 			Labels: map[string]string{
 				HigressDomainLabel:          "true",
@@ -311,6 +314,11 @@ func (r *HigressInstanceReconciler) reconcileIngress(ctx context.Context, logger
 							},
 						},
 					},
+				},
+			},
+			TLS: []networkingv1.IngressTLS{
+				{
+					SecretName: "default",
 				},
 			},
 		},
