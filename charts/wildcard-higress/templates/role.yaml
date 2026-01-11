@@ -15,4 +15,10 @@ rules:
   - apiGroups: [""]
     resources: ["pods/status"]
     verbs: ["get"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses/status"]
+    verbs: ["get"]
 {{- end }}

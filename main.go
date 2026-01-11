@@ -26,6 +26,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/klog/v2"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -122,6 +123,10 @@ func setupScheme(scheme *runtime.Scheme) {
 	// Add corev1 scheme for Services
 	if err := corev1.AddToScheme(scheme); err != nil {
 		klog.Fatalf("Failed to add corev1 scheme: %v", err)
+	}
+	// Add networking.k8s.io/v1 scheme for Ingress
+	if err := networkingv1.AddToScheme(scheme); err != nil {
+		klog.Fatalf("Failed to add networkingv1 scheme: %v", err)
 	}
 	klog.V(1).Info("Scheme setup complete")
 }

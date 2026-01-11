@@ -22,7 +22,9 @@ import (
 
 	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
+	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -37,6 +39,24 @@ const (
 	HigressTypeAnnotation = "higress/type"
 	// HigressInstanceValue is the expected annotation value for Higress instances
 	HigressInstanceValue = "instance"
+	// HigressUIDAnnotation is the annotation key for Higress UID
+	HigressUIDAnnotation = "higress/uid"
+	// HigressDestinationAnnotation is the annotation key for Higress destination
+	HigressDestinationAnnotation = "higress.io/destination"
+	// HigressExactMatchHeaderHostAnnotation is the annotation key for exact match header Host
+	HigressExactMatchHeaderHostAnnotation = "higress.io/exact-match-header-Host"
+	// HigressIgnorePathCaseAnnotation is the annotation key for ignore path case
+	HigressIgnorePathCaseAnnotation = "higress.io/ignore-path-case"
+	// HigressDomainLabel is the label key for Higress domain
+	HigressDomainLabel = "higress.io/domain_higress-default-domain"
+	// HigressResourceDefinerLabel is the label key for Higress resource definer
+	HigressResourceDefinerLabel = "higress.io/resource-definer"
+	// HigressIngressClassName is the ingress class name for Higress
+	HigressIngressClassName = "higress-m"
+	// HigressDefaultDomain is the default domain suffix
+	HigressDefaultDomain = "aigw.com"
+	// HigressManagerNamespace is the namespace where Higress Ingress resources are created
+	HigressManagerNamespace = "higress-manager"
 )
 
 // HigressInstanceReconciler reconciles a HigressInstance service
@@ -47,6 +67,7 @@ type HigressInstanceReconciler struct {
 
 //+kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch
 //+kubebuilder:rbac:groups="",resources=pods,verbs=get;list;watch
+//+kubebuilder:rbac:groups=networking.k8s.io,resources=ingresses,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile handles all Service lifecycle events for Higress instance services
 func (r *HigressInstanceReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -95,6 +116,20 @@ func (r *HigressInstanceReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 	if err := r.logServicePods(ctx, logger, service); err != nil {
 		logger.Error(err, "Failed to get pods for service", "Service", req.NamespacedName)
 		return ctrl.Result{}, err
+	}
+
+	// Check if service has higress/uid annotation
+	uid, hasUID := service.Annotations[HigressUIDAnnotation]
+	if hasUID && uid != "" {
+		logger.Info("Service has higress/uid annotation, creating/updating Ingress",
+			"UID", uid,
+			"Service", req.NamespacedName)
+
+		// Create or update Ingress for this service
+		if err := r.reconcileIngress(ctx, logger, service, uid); err != nil {
+			logger.Error(err, "Failed to reconcile Ingress", "Service", req.NamespacedName, "UID", uid)
+			return ctrl.Result{}, err
+		}
 	}
 
 	return ctrl.Result{}, nil
@@ -200,6 +235,123 @@ func (r *HigressInstanceReconciler) formatServicePorts(ports []corev1.ServicePor
 	return result
 }
 
+// reconcileIngress creates or updates an Ingress for the given service
+func (r *HigressInstanceReconciler) reconcileIngress(ctx context.Context, logger logr.Logger, service *corev1.Service, uid string) error {
+	// Build the Ingress name based on the service name
+	ingressName := fmt.Sprintf("higress-%s", service.Name)
+
+	// Build the destination (service endpoint)
+	destination := fmt.Sprintf("%s.%s.svc.cluster.local:%d", service.Name, service.Namespace, r.getServicePort(service))
+
+	// Build the host (uid.aigw.com)
+	host := fmt.Sprintf("%s.%s", uid, HigressDefaultDomain)
+
+	// Create the Ingress object in higress-manager namespace
+	ingress := &networkingv1.Ingress{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      ingressName,
+			Namespace: HigressManagerNamespace,
+			Annotations: map[string]string{
+				HigressDestinationAnnotation:          destination,
+				HigressExactMatchHeaderHostAnnotation: host,
+				HigressIgnorePathCaseAnnotation:       "false",
+			},
+			Labels: map[string]string{
+				HigressDomainLabel:          "true",
+				HigressResourceDefinerLabel: "higress",
+			},
+		},
+		Spec: networkingv1.IngressSpec{
+			IngressClassName: stringPtr(HigressIngressClassName),
+			Rules: []networkingv1.IngressRule{
+				{
+					IngressRuleValue: networkingv1.IngressRuleValue{
+						HTTP: &networkingv1.HTTPIngressRuleValue{
+							Paths: []networkingv1.HTTPIngressPath{
+								{
+									Path:     "/",
+									PathType: pathTypePtr(networkingv1.PathTypePrefix),
+									Backend: networkingv1.IngressBackend{
+										Resource: &corev1.TypedLocalObjectReference{
+											APIGroup: stringPtr("networking.higress.io"),
+											Kind:     "McpBridge",
+											Name:     "default",
+										},
+									},
+								},
+							},
+						},
+					},
+				},
+			},
+		},
+	}
+
+	// Check if Ingress already exists
+	existingIngress := &networkingv1.Ingress{}
+	err := r.Get(ctx, types.NamespacedName{Name: ingressName, Namespace: HigressManagerNamespace}, existingIngress)
+
+	if err != nil {
+		if errors.IsNotFound(err) {
+			// Create new Ingress
+			logger.Info("Creating new Ingress",
+				"Ingress", ingressName,
+				"Namespace", HigressManagerNamespace,
+				"Destination", destination,
+				"Host", host)
+
+			if err := r.Create(ctx, ingress); err != nil {
+				return fmt.Errorf("failed to create Ingress: %w", err)
+			}
+
+			logger.Info("Successfully created Ingress",
+				"Ingress", ingressName,
+				"Namespace", HigressManagerNamespace)
+			return nil
+		}
+		return fmt.Errorf("failed to get Ingress: %w", err)
+	}
+
+	// Update existing Ingress
+	logger.Info("Updating existing Ingress",
+		"Ingress", ingressName,
+		"Namespace", HigressManagerNamespace,
+		"Destination", destination,
+		"Host", host)
+
+	existingIngress.Annotations = ingress.Annotations
+	existingIngress.Labels = ingress.Labels
+	existingIngress.Spec = ingress.Spec
+
+	if err := r.Update(ctx, existingIngress); err != nil {
+		return fmt.Errorf("failed to update Ingress: %w", err)
+	}
+
+	logger.Info("Successfully updated Ingress",
+		"Ingress", ingressName,
+		"Namespace", HigressManagerNamespace)
+
+	return nil
+}
+
+// getServicePort returns the first port of the service, defaults to 80 if no ports are defined
+func (r *HigressInstanceReconciler) getServicePort(service *corev1.Service) int32 {
+	if len(service.Spec.Ports) > 0 {
+		return service.Spec.Ports[0].Port
+	}
+	return 80
+}
+
+// stringPtr returns a pointer to the given string
+func stringPtr(s string) *string {
+	return &s
+}
+
+// pathTypePtr returns a pointer to the given PathType
+func pathTypePtr(pt networkingv1.PathType) *networkingv1.PathType {
+	return &pt
+}
+
 // SetupWithManager sets up the controller with the Manager.
 func (r *HigressInstanceReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
@@ -234,6 +386,7 @@ func (r *HigressInstanceReconciler) higressInstancePredicate() predicate.Predica
 }
 
 // hasHigressInstanceAnnotation checks if an object has the higress/type=instance annotation
+// or higress/uid annotation
 func (r *HigressInstanceReconciler) hasHigressInstanceAnnotation(obj client.Object) bool {
 	if obj == nil {
 		return false
@@ -244,8 +397,15 @@ func (r *HigressInstanceReconciler) hasHigressInstanceAnnotation(obj client.Obje
 		return false
 	}
 
+	// Check for higress/type=instance annotation
 	value, exists := annotations[HigressTypeAnnotation]
-	return exists && value == HigressInstanceValue
+	if exists && value == HigressInstanceValue {
+		return true
+	}
+
+	// Check for higress/uid annotation
+	_, hasUID := annotations[HigressUIDAnnotation]
+	return hasUID
 }
 
 // GetName returns the controller name
